@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Preview - Áudio Técnico Calculadora</title>
+<style>
+  :root{
+    --bg:#000;
+    --card:#0d0d0d;
+    --muted:#9ca3af;
+    --accent-blue:#1E90FF;
+    --accent-red:#FF4136;
+    --accent-green:#2ECC40;
+    --accent-orange:#FF851B;
+    --fg:#fff;
+  }
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;}
+  .container{max-width:920px;margin:24px auto;padding:16px;}
+  h1{color:var(--accent-blue);margin:0 0 12px;}
+  .tabs{display:flex;gap:8px;margin-bottom:12px;}
+  .tab{padding:8px 12px;border-radius:8px;background:#111;color:var(--muted);cursor:pointer;}
+  .tab.active{background:var(--accent-red);color:#fff;font-weight:700;}
+  .card{background:var(--card);padding:14px;border-radius:10px;margin-bottom:12px;}
+  label{display:block;color:#ddd;margin-top:8px;font-size:14px;}
+  input[type=number], input[type=text]{width:100%;padding:8px;border-radius:6px;background:#111;border:1px solid #222;color:var(--fg);margin-top:6px;}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .btn{display:inline-block;padding:10px 14px;border-radius:8px;background:var(--accent-green);color:#fff;font-weight:700;border:none;cursor:pointer;margin-top:12px;}
+  .btn.secondary{background:var(--accent-orange);}
+  .result{color:var(--accent-orange);font-weight:700;margin-top:10px;}
+  .small{color:#bbb;font-size:13px;margin-top:6px;}
+  footer{margin-top:18px;color:#777;font-size:13px;}
+  @media(max-width:600px){ .row{grid-template-columns:1fr;} }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>AudioTech — Preview</h1>
+  <div class="tabs" role="tablist">
+    <div class="tab active" data-tab="acoustics">Acústica</div>
+    <div class="tab" data-tab="electrical">Elétrica</div>
+    <div class="tab" data-tab="details">Detalhados</div>
+  </div>
+
+  <div id="acoustics" class="card pane">
+    <h3 style="margin:0 0 8px;color:var(--accent-blue)">Acústica</h3>
+    <div class="row">
+      <div>
+        <label>SPL referência (dB)</label>
+        <input id="splRef" type="number" value="90" />
+      </div>
+      <div>
+        <label>r_ref (m)</label>
+        <input id="rRef" type="number" value="1" />
+      </div>
+    </div>
+
+    <label>Distância horizontal até último ouvinte (m)</label>
+    <input id="hor" type="number" value="10" />
+
+    <label>Altura da caixa (m)</label>
+    <input id="height" type="number" value="2.5" />
+
+    <div class="row">
+      <button class="btn" id="calcAc">Calcular</button>
+      <button class="btn secondary" id="exportAc">Exportar PDF</button>
+    </div>
+
+    <div id="acResults" class="card" style="margin-top:12px;background:#081018">
+      <div class="small">Distância 3D: <span id="r3d">—</span></div>
+      <div class="small">Ângulo vertical: <span id="angle">—</span></div>
+      <div class="small">SPL no ouvinte: <span id="splAt">—</span></div>
+      <div class="small">Delay: <span id="delay">—</span></div>
+    </div>
+  </div>
+
+  <div id="electrical" class="card pane" style="display:none">
+    <h3 style="margin:0 0 8px;color:var(--accent-blue)">Elétrica</h3>
+    <div class="row">
+      <div>
+        <label>R (Ω)</label>
+        <input id="R" type="number" value="8" />
+      </div>
+      <div>
+        <label>L (H)</label>
+        <input id="L" type="number" value="0.01" step="0.001" />
+      </div>
+    </div>
+    <label>C (F)</label>
+    <input id="C" type="text" value="1e-6" />
+
+    <div style="margin-top:12px">
+      <button class="btn" id="calcEl">Calcular |Z| @1kHz</button>
+    </div>
+
+    <div id="elResults" class="card" style="margin-top:12px;background:#081018">
+      <div class="small">|Z| @1kHz: <span id="z1k">—</span> Ω</div>
+    </div>
+  </div>
+
+  <div id="details" class="card pane" style="display:none">
+    <h3 style="margin:0 0 8px;color:var(--accent-blue)">Cálculos Detalhados</h3>
+    <ol style="color:#fff">
+      <li>Altura da caixa — medida do eixo.</li>
+      <li>Distância horizontal até o último ouvinte.</li>
+      <li>Distância 3D (hipotenusa).</li>
+      <li>Ângulo vertical (atan2).</li>
+      <li>SPL (Lei do inverso do quadrado).</li>
+      <li>Delay acústico (d/v).</li>
+      <li>RT60 (Sabine) — opcional dependendo de A.</li>
+    </ol>
+    <div class="small">Clique em "Calcular" na aba Acústica para ver os valores e ouvir um tom metálico de teste.</div>
+  </div>
+
+  <footer>Preview estático/interativo — não é um APK real. Abra este arquivo em seu navegador.</footer>
+</div>
+
+<script>
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', ()=>{ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active')); t.classList.add('active'); const name = t.dataset.tab; document.querySelectorAll('.pane').forEach(p=>p.style.display = (p.id===name ? '' : 'none')); }));
+
+function toNum(v){ const n=parseFloat(v); return isFinite(n)?n:NaN; }
+function calcAll(){
+  const splRef = toNum(document.getElementById('splRef').value);
+  const rRef = toNum(document.getElementById('rRef').value);
+  const hor = toNum(document.getElementById('hor').value);
+  const height = toNum(document.getElementById('height').value);
+
+  const r3d = Math.sqrt(hor*hor + height*height);
+  const angle = (Math.atan2(height, hor) * 180) / Math.PI;
+  const splAt = (isFinite(splRef) && isFinite(rRef) && isFinite(r3d) && rRef>0 && r3d>0) ? splRef + 20*Math.log10(rRef / r3d) : NaN;
+  const delay = isFinite(r3d) ? (r3d / 343) : NaN;
+
+  document.getElementById('r3d').innerText = isFinite(r3d) ? r3d.toFixed(2)+' m' : 'N/A';
+  document.getElementById('angle').innerText = isFinite(angle) ? angle.toFixed(2)+'°' : 'N/A';
+  document.getElementById('splAt').innerText = isFinite(splAt) ? splAt.toFixed(2)+' dB' : 'N/A';
+  document.getElementById('delay').innerText = isFinite(delay) ? delay.toFixed(3)+' s' : 'N/A';
+
+  playMetallicTone();
+}
+
+function calcImpedance(){
+  const R = toNum(document.getElementById('R').value);
+  const L = toNum(document.getElementById('L').value);
+  const C = parseFloat(document.getElementById('C').value);
+  const f = 1000;
+  if(!isFinite(R)||!isFinite(L)||!isFinite(C)){ document.getElementById('z1k').innerText='N/A'; return; }
+  const omega = 2*Math.PI*f;
+  const Xl = omega*L;
+  const Xc = 1/(omega*C);
+  const imag = Xl - Xc;
+  const Z = Math.sqrt(R*R + imag*imag);
+  document.getElementById('z1k').innerText = Z.toFixed(2);
+}
+
+let audioCtx = null;
+function playMetallicTone(){
+  try{
+    if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'sine';
+    o.frequency.value = 1500;
+    o.connect(g);
+    g.connect(audioCtx.destination);
+    g.gain.value = 0.0001;
+    g.gain.linearRampToValueAtTime(0.08, audioCtx.currentTime + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.18);
+    o.start();
+    o.stop(audioCtx.currentTime + 0.18);
+  }catch(e){ console.warn('Audio err',e); }
+}
+
+document.getElementById('calcAc').addEventListener('click', calcAll);
+document.getElementById('calcEl').addEventListener('click', calcImpedance);
+document.getElementById('exportAc').addEventListener('click', ()=>{ alert('Exportar PDF — funcionalidade de preview (não gera arquivo real aqui)'); });
+</script>
+</body>
+</html>
+
